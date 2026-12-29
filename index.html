@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Výletník — Plánovač výletů autem pro Sygic &amp; Mapy.com</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Levý ovládací panel -->
+    <aside id="sidebar" class="sidebar" aria-label="Plánování trasy">
+      <header class="brand-header">
+        <div class="brand-title">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+          </div>
+          <div>
+            <h1>Výletník</h1>
+            <p class="brand-subtitle">Plánovač výletů autem • Sygic &amp; Mapy.com</p>
+          </div>
+        </div>
+        <button id="btn-toggle-sidebar" class="icon-btn mobile-only" title="Zavřít panel" aria-label="Zavřít panel">✕</button>
+      </header>
+
+      <!-- Záložky panelu -->
+      <nav class="panel-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="plan" role="tab" aria-selected="true">Trasa</button>
+        <button class="tab-btn" data-tab="roads" role="tab" aria-selected="false">
+          Typy silnic
+          <span id="avoid-count-badge" class="badge-count">2</span>
+        </button>
+        <button class="tab-btn" data-tab="export" role="tab" aria-selected="false">Sygic &amp; Mapy</button>
+        <button class="tab-btn" data-tab="saved" role="tab" aria-selected="false">Výlety</button>
+      </nav>
+
+      <div class="panel-scroll">
+        <!-- ZÁLOŽKA 1: TRASA -->
+        <section id="tab-plan" class="tab-content active" role="tabpanel">
+          <!-- Výpočet trasy (nemění Povolené typy silnic) + Alpy -->
+          <div class="section-block">
+            <div class="section-label">Výpočet trasy</div>
+            <div class="preset-grid" id="preset-grid">
+              <button class="preset-chip active" data-mode="fastest" title="Nejrychlejší trasa po tvých povolených typech silnic">
+                <span class="preset-icon">⚡</span>
+                <span>Nejrychlejší</span>
+              </button>
+              <button class="preset-chip" data-mode="shortest" title="Nejkratší vzdálenost po tvých povolených typech silnic">
+                <span class="preset-icon">📏</span>
+                <span>Nejkratší</span>
+              </button>
+              <button class="preset-chip" data-mode="economy" title="Úsporná a plynulá trasa s nižší spotřebou po povolených silnicích">
+                <span class="preset-icon">🌱</span>
+                <span>Ekonomy</span>
+              </button>
+              <button class="preset-chip" data-mode="alpy" title="Režim pro dlouhé cesty do Alp (hlavní tahy a dálnice, bez 3. třídy a cest)">
+                <span class="preset-icon">🏔️</span>
+                <span>Alpy</span>
+              </button>
+            </div>
+            <div id="active-roads-bar" class="active-roads-bar">
+              <span id="active-roads-summary" class="active-roads-text">Zakázáno: Silnice 3. třídy, Cesty a stezky</span>
+              <button type="button" id="btn-jump-roads" class="text-btn">Upravit →</button>
+            </div>
+          </div>
+
+          <!-- Zastávky trasy -->
+          <div class="section-block">
+            <div class="section-header-row">
+              <div class="section-label">Body trasy</div>
+              <div class="mini-actions">
+                <button id="btn-roundtrip" class="text-btn" title="Přidat návrat zpět do startu">↻ Okruh</button>
+                <button id="btn-reverse" class="text-btn" title="Otočit směr trasy">⇅ Otočit</button>
+                <button id="btn-clear" class="text-btn danger" title="Smazat všechny body">Smazat</button>
+              </div>
+            </div>
+
+            <div id="waypoints-list" class="waypoints-list"></div>
+
+            <div class="waypoint-footer-actions">
+              <button id="btn-add-stop" class="btn btn-secondary btn-sm">
+                <span>+ Přidat zastávku</span>
+              </button>
+              <button id="btn-locate-start" class="btn btn-ghost btn-sm" title="Použít moji aktuální polohu jako start">
+                📍 Moje poloha
+              </button>
+            </div>
+            <p class="hint-text">Tip: Kliknutím do mapy přidáš bod, táhnutím značky bod posuneš.</p>
+          </div>
+
+          <!-- Výsledek trasy -->
+          <div id="route-summary-card" class="summary-card hidden">
+            <div class="summary-main">
+              <div class="stat-box">
+                <span class="stat-label">Vzdálenost</span>
+                <strong id="stat-distance" class="stat-value">–</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Čas jízdy</span>
+                <strong id="stat-duration" class="stat-value">–</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Palivo cca</span>
+                <strong id="stat-fuel" class="stat-value">–</strong>
+              </div>
+            </div>
+
+            <!-- Kontrolní štítky trasy -->
+            <div id="route-badges" class="route-badges"></div>
+
+            <!-- Složení tříd silnic (při aktivním omezení 3. třídy/okresek) -->
+            <div id="road-breakdown" class="road-breakdown hidden"></div>
+
+            <!-- Alternativy -->
+            <div id="alternatives-row" class="alternatives-row hidden"></div>
+
+            <!-- Rychlý export přímo z přehledu -->
+            <div class="quick-export-row">
+              <button id="quick-mapy-btn" class="btn btn-mapy btn-sm">🗺️ Mapy.com</button>
+              <button id="quick-sygic-gpx-btn" class="btn btn-sygic btn-sm" title="Stáhnout GPX data pro import do Sygic">⬇ GPX (Sygic)</button>
+              <button id="quick-qr-btn" class="btn btn-ghost btn-sm" title="Zobrazit QR kód pro Mapy.com">📱 QR</button>
+            </div>
+
+            <!-- Parkoviště v cíli -->
+            <div class="parking-box">
+              <div class="section-header-row">
+                <span class="stat-label">🅿️ Parkoviště v cíli</span>
+                <div class="parking-head-controls">
+                  <select id="parking-radius" class="compact-select" title="Okruh hledání od cíle">
+                    <option value="500">500 m</option>
+                    <option value="1000" selected>1 km</option>
+                    <option value="2000">2 km</option>
+                  </select>
+                  <button id="btn-find-parking" class="btn btn-primary btn-xs">🅿️ Najít</button>
+                  <button id="btn-clear-parking" class="icon-mini-btn hidden" title="Skrýt parkoviště z mapy">✕</button>
+                </div>
+              </div>
+              <div id="parking-filter-row" class="parking-filter-row hidden">
+                <label class="inline-check"><input type="checkbox" id="parking-free-only" /> Jen zdarma</label>
+                <span id="parking-count-label" class="hint-text" style="margin:0;"></span>
+              </div>
+              <div id="parking-status" class="hint-text hidden"></div>
+              <div id="parking-list" class="parking-list hidden"></div>
+            </div>
+
+            <!-- Čerpací stanice po trase (ve stylu Sygic) -->
+            <div class="fuel-route-box">
+              <div class="section-header-row">
+                <span class="stat-label">⛽ Čerpací stanice po trase</span>
+                <div class="parking-head-controls">
+                  <select id="fuel-max-dist" class="compact-select" title="Max. vzdálenost od trasy">
+                    <option value="300">Do 300 m</option>
+                    <option value="1000" selected>Do 1 km</option>
+                    <option value="2500">Do 2,5 km</option>
+                  </select>
+                  <button id="btn-find-fuel" class="btn btn-sygic btn-xs">⛽ Najít</button>
+                  <button id="btn-clear-fuel" class="icon-mini-btn hidden" title="Skrýt čerpačky z mapy">✕</button>
+                </div>
+              </div>
+              <div id="fuel-filter-row" class="fuel-filter-row hidden">
+                <div class="fuel-filter-chips" id="fuel-filter-chips">
+                  <button type="button" class="f-chip active" data-fuel="all">Vše</button>
+                  <button type="button" class="f-chip" data-fuel="petrol">Benzín</button>
+                  <button type="button" class="f-chip" data-fuel="diesel">Nafta</button>
+                  <button type="button" class="f-chip" data-fuel="lpg">LPG</button>
+                  <button type="button" class="f-chip" data-fuel="adblue">AdBlue</button>
+                  <button type="button" class="f-chip" data-fuel="247">24/7</button>
+                </div>
+                <span id="fuel-count-label" class="hint-text" style="margin:4px 0 0;"></span>
+              </div>
+              <div id="fuel-status" class="hint-text hidden"></div>
+              <div id="fuel-list" class="parking-list hidden"></div>
+            </div>
+
+            <!-- Přestávky na kávu (McDonald's / odpočívadla pro dlouhé cesty např. do Alp) -->
+            <div class="break-box">
+              <div class="section-header-row">
+                <span class="stat-label">☕ Přestávky po trase (McDonald's)</span>
+                <div class="parking-head-controls">
+                  <select id="break-interval" class="compact-select" title="Interval přestávek">
+                    <option value="150">Každých 150 km</option>
+                    <option value="200" selected>Každých 200 km</option>
+                    <option value="250">Každých 250 km</option>
+                  </select>
+                  <button id="btn-find-breaks" class="btn btn-break btn-xs">🍔 Najít</button>
+                  <button id="btn-clear-breaks" class="icon-mini-btn hidden" title="Skrýt přestávky z mapy">✕</button>
+                </div>
+              </div>
+              <div class="break-type-row">
+                <div class="fuel-filter-chips" id="break-type-chips">
+                  <button type="button" class="b-chip active" data-btype="mcdonalds">🍔 McDonald's</button>
+                  <button type="button" class="b-chip" data-btype="mcd_services">🍔+🍽️ McD &amp; Odpočívadla</button>
+                  <button type="button" class="b-chip" data-btype="services">🍽️ Odpočívadla</button>
+                  <button type="button" class="b-chip" data-btype="cafe">☕ Kavárny</button>
+                </div>
+              </div>
+              <div id="break-plan-summary" class="break-plan-summary hidden"></div>
+              <div id="break-auto-row" class="break-auto-row hidden">
+                <button id="btn-auto-add-breaks" class="btn btn-break btn-xs">✨ Přidat doporučené přestávky do trasy</button>
+                <label class="inline-check"><input type="checkbox" id="break-recommended-only" /> Jen doporučené</label>
+              </div>
+              <div id="break-status" class="hint-text hidden"></div>
+              <div id="break-list" class="parking-list hidden"></div>
+            </div>
+
+            <!-- Výškový profil -->
+            <div id="elevation-box" class="elevation-box hidden">
+              <div class="section-header-row">
+                <span class="stat-label">Výškový profil</span>
+                <span id="elevation-stats" class="elev-meta">–</span>
+              </div>
+              <div id="elevation-chart" class="elevation-chart"></div>
+            </div>
+
+            <!-- Výletní POI u trasy -->
+            <div class="poi-box">
+              <div class="section-header-row">
+                <span class="stat-label">Tipy na výlet v okolí trasy</span>
+                <button id="btn-find-poi" class="btn btn-ghost btn-xs">🏰 Najít místa</button>
+              </div>
+              <div id="poi-filters" class="poi-chips">
+                <label class="chip-check"><input type="checkbox" value="castle" checked /> Hrady &amp; zámky</label>
+                <label class="chip-check"><input type="checkbox" value="viewpoint" checked /> Rozhledny &amp; vyhlídky</label>
+                <label class="chip-check"><input type="checkbox" value="nature" /> Příroda</label>
+                <label class="chip-check"><input type="checkbox" value="parking" /> Parkoviště</label>
+              </div>
+              <div id="poi-status" class="hint-text hidden"></div>
+            </div>
+
+            <!-- Kalkulačka paliva (rozbalovací) -->
+            <details class="accordion">
+              <summary>⛽ Nastavení spotřeby a ceny paliva</summary>
+              <div class="fuel-inputs">
+                <label>
+                  <span>Spotřeba (l / 100 km)</span>
+                  <input id="input-consumption" type="number" step="0.1" min="1" max="30" value="6.8" />
+                </label>
+                <label>
+                  <span>Cena paliva (Kč / l)</span>
+                  <input id="input-fuel-price" type="number" step="0.5" min="1" max="150" value="37.5" />
+                </label>
+              </div>
+            </details>
+
+            <!-- Itinerář (rozbalovací) -->
+            <details class="accordion">
+              <summary>📋 Podrobný itinerář (<span id="maneuvers-count">0</span> kroků)</summary>
+              <ol id="maneuvers-list" class="maneuvers-list"></ol>
+            </details>
+          </div>
+
+          <!-- Stavová / chybová hláška -->
+          <div id="route-message" class="alert-box hidden"></div>
+        </section>
+
+        <!-- ZÁLOŽKA 2: POVOLENÉ TYPY SILNIC (MAPFACTOR STYL) -->
+        <section id="tab-roads" class="tab-content" role="tabpanel">
+          <!-- Modrá hlavička profilu (inspirace MapFactor Navigator) -->
+          <div class="mf-profile-header">
+            <div class="mf-profile-icon" aria-hidden="true">🚗</div>
+            <div>
+              <div class="mf-profile-title">Povolené typy silnic</div>
+              <div id="mf-profile-subtitle" class="mf-profile-sub">Režim: Nejrychlejší • automaticky ukládáno</div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <p class="hint-text" style="margin-top:0;margin-bottom:8px;">Zapnuté (modré) typy silnic jsou povolené, vypnuté (šedé) zakázané. Změna ihned přepočítá trasu.</p>
+            <div id="mf-road-classes-list" class="mf-roads-list"></div>
+          </div>
+
+          <!-- Další omezení -->
+          <div class="section-block">
+            <div class="section-label">Další omezení na trase</div>
+            <div class="avoid-list">
+              <!-- Placené silnice / mýto / známky -->
+              <div class="avoid-item-stacked">
+                <div class="avoid-item-head">
+                  <div>
+                    <div class="avoid-title">💶 Placené úseky, mýto a známky</div>
+                    <div class="avoid-desc">Zpoplatněné úseky, dálniční známky, mýtné brány</div>
+                  </div>
+                </div>
+                <div class="segmented" data-setting="tolls">
+                  <button type="button" data-val="forbid">Zakázat</button>
+                  <button type="button" data-val="avoid">Vyhýbat se</button>
+                  <button type="button" data-val="allow" class="active">Povolit</button>
+                </div>
+              </div>
+
+              <label class="toggle-row">
+                <div>
+                  <div class="avoid-title">🪨 Zakázat nezpevněné povrchy</div>
+                  <div class="avoid-desc">Štěrk, hlína, nezpevněné úseky</div>
+                </div>
+                <input type="checkbox" id="opt-unpaved" checked />
+                <span class="switch"></span>
+              </label>
+
+              <label class="toggle-row">
+                <div>
+                  <div class="avoid-title">⛴️ Zakázat trajekty a přívozy</div>
+                  <div class="avoid-desc">Pouze pevninské silniční spojení</div>
+                </div>
+                <input type="checkbox" id="opt-ferries" checked />
+                <span class="switch"></span>
+              </label>
+
+              <label class="toggle-row">
+                <div>
+                  <div class="avoid-title">🚇 Zakázat tunely</div>
+                  <div class="avoid-desc">Vyhne se silničním tunelům</div>
+                </div>
+                <input type="checkbox" id="opt-tunnels" />
+                <span class="switch"></span>
+              </label>
+
+              <label class="toggle-row">
+                <div>
+                  <div class="avoid-title">🌉 Zakázat mosty</div>
+                  <div class="avoid-desc">Vyhne se mostním úsekům, pokud existuje objížďka</div>
+                </div>
+                <input type="checkbox" id="opt-bridges" />
+                <span class="switch"></span>
+              </label>
+
+              <label class="toggle-row">
+                <div>
+                  <div class="avoid-title">🇨🇿 Nepřejíždět státní hranice</div>
+                  <div class="avoid-desc">Zůstane uvnitř republiky</div>
+                </div>
+                <input type="checkbox" id="opt-borders" />
+                <span class="switch"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Zakázané oblasti na mapě -->
+          <div class="section-block">
+            <div class="section-header-row">
+              <div class="section-label">Zakázané oblasti na mapě</div>
+              <button id="btn-clear-zones" class="text-btn danger hidden">Smazat vše</button>
+            </div>
+            <p class="hint-text">Chceš se vyhnout konkrétnímu městu, uzavírce nebo úseku? Zapni režim kreslení a klikni na mapu.</p>
+
+            <div class="zone-controls">
+              <button id="btn-add-zone" class="btn btn-secondary btn-sm">⛔ Přidat zakázanou zónu na mapu</button>
+              <label class="radius-control">
+                <span>Poloměr: <strong id="zone-radius-label">2,0 km</strong></span>
+                <input id="zone-radius" type="range" min="0.5" max="15" step="0.5" value="2" />
+              </label>
+            </div>
+            <div id="avoid-zones-list" class="zones-list"></div>
+          </div>
+        </section>
+
+        <!-- ZÁLOŽKA 3: SYGIC & MAPY.COM EXPORT -->
+        <section id="tab-export" class="tab-content" role="tabpanel">
+          <div id="export-empty-notice" class="alert-box info">
+            Nejprve naplánuj trasu (alespoň start a cíl), poté se odemknou odkazy, GPX a QR kódy pro <strong>Sygic</strong> a <strong>Mapy.com</strong>.
+          </div>
+
+          <div id="export-content" class="hidden">
+            <!-- Režim přesnosti průjezdních bodů -->
+            <div class="section-block">
+              <div class="section-label">Jak přenést trasu do navigace</div>
+              <div class="radio-cards">
+                <label class="radio-card">
+                  <input type="radio" name="export-mode" value="exact" checked />
+                  <div>
+                    <strong>🎯 Přesná výletní trasa (doporučeno)</strong>
+                    <p>Automaticky vloží chytré průjezdní body po trase, takže Sygic i Mapy.com dodrží tvé zakázané silnice a okresky.</p>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="export-mode" value="stops" />
+                  <div>
+                    <strong>📍 Pouze moje zastávky</strong>
+                    <p>Pošle jen tvé zadané zastávky a nechá navigaci přepočítat cestu podle jejího nastavení.</p>
+                  </div>
+                </label>
+              </div>
+              <div class="shaping-count-row" id="shaping-count-row">
+                <label>
+                  <span>Počet bodů pro přenos tvaru trasy: <strong id="shaping-count-label">10</strong></span>
+                  <input id="input-shaping-count" type="range" min="3" max="15" step="1" value="10" />
+                </label>
+                <span class="hint-text">Mapy.com podporuje max. 15 průjezdních bodů v odkazu.</span>
+              </div>
+            </div>
+
+            <!-- MAPY.COM KARTA -->
+            <div class="nav-card mapy-card">
+              <div class="nav-card-header">
+                <div class="nav-logo mapy-bg">M</div>
+                <div>
+                  <h3>Mapy.com</h3>
+                  <p>Otevře trasu přímo na webu nebo v mobilní aplikaci Mapy.com</p>
+                </div>
+              </div>
+
+              <div class="nav-options-inline">
+                <label>
+                  <span>Mapa:</span>
+                  <select id="mapy-mapset">
+                    <option value="basic">Základní</option>
+                    <option value="outdoor">Turistická / Výletní</option>
+                    <option value="traffic">Dopravní</option>
+                    <option value="aerial">Letecká</option>
+                  </select>
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="mapy-autonav" />
+                  <span>Rovnou navigovat v mobilu</span>
+                </label>
+              </div>
+
+              <div class="nav-actions">
+                <a id="link-mapy" href="#" target="_blank" rel="noopener" class="btn btn-mapy">🗺️ Otevřít v Mapy.com</a>
+                <button id="btn-copy-mapy" class="btn btn-secondary btn-sm">Kopírovat odkaz</button>
+              </div>
+
+              <div class="qr-box">
+                <div id="qr-mapy" class="qr-svg"></div>
+                <div class="qr-caption">
+                  <strong>Naskenuj mobilem</strong>
+                  <span>Otevře trasu přímo v aplikaci Mapy.com</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- SYGIC KARTA — POUZE EXPORT DAT (GPX) -->
+            <div class="nav-card sygic-card">
+              <div class="nav-card-header">
+                <div class="nav-logo sygic-bg">S</div>
+                <div>
+                  <h3>Sygic GPS Navigation — Export dat</h3>
+                  <p>Export přesného souboru GPX 1.1 pro přímý import do aplikace Sygic</p>
+                </div>
+              </div>
+
+              <div class="gpx-options">
+                <label class="inline-check"><input type="checkbox" id="gpx-inc-wpt" checked /> Zastávky (&lt;wpt&gt;)</label>
+                <label class="inline-check"><input type="checkbox" id="gpx-inc-rte" checked /> Průjezdní trasa (&lt;rte&gt;)</label>
+                <label class="inline-check"><input type="checkbox" id="gpx-inc-trk" checked /> Přesná stopa (&lt;trk&gt;)</label>
+              </div>
+
+              <div class="nav-actions">
+                <button id="btn-download-gpx" class="btn btn-sygic">⬇ Stáhnout GPX data pro Sygic</button>
+              </div>
+
+              <div class="sygic-tip">
+                <strong>📲 Jak otevřít v Sygic:</strong> Stažený soubor <code>.gpx</code> přenes do telefonu (USB, e-mail, WhatsApp, Disk) a klepni na něj → zvol <em>Otevřít v aplikaci Sygic</em>. Soubor funguje i pro import trasy do Mapy.com.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ZÁLOŽKA 4: ULOŽENÉ VÝLETY A NASTAVENÍ -->
+        <section id="tab-saved" class="tab-content" role="tabpanel">
+          <div class="section-block">
+            <div class="section-label">Uložit aktuální výlet</div>
+            <div class="save-trip-row">
+              <input id="input-trip-name" type="text" placeholder="Např. Křivoklátsko bez dálnic" />
+              <button id="btn-save-trip" class="btn btn-primary btn-sm">Uložit</button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label">Moje uložené výlety</div>
+            <div id="saved-trips-list" class="saved-trips-list"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label">Ukázkové výlety (rychlý test)</div>
+            <div class="sample-trips">
+              <button class="sample-trip-btn" data-sample="alpy">
+                <strong>🏔️ Praha → Zell am See (Alpy, ~476 km)</strong>
+                <span>Dlouhá cesta do Alp — ideální na vyzkoušení přestávek v McDonald's</span>
+              </button>
+              <button class="sample-trip-btn" data-sample="karlstejn">
+                <strong>🏰 Praha → Karlštejn → Křivoklát</strong>
+                <span>Výlet okreskami podél Berounky bez dálnic</span>
+              </button>
+              <button class="sample-trip-btn" data-sample="krkonose">
+                <strong>🏔️ Hradec Králové → Pec pod Sněžkou → Vrchlabí</strong>
+                <span>Podkrkonošský okruh po vedlejších silnicích</span>
+              </button>
+              <button class="sample-trip-btn" data-sample="jiznicechy">
+                <strong>🌊 České Budějovice → Český Krumlov → Lipno</strong>
+                <span>Jihočeský výlet bez mýta a dálnic</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <details class="accordion">
+              <summary>🔑 Volitelný Mapy.com API klíč (podkladové mapy)</summary>
+              <p class="hint-text">Plánovač funguje zdarma bez klíče. Pokud máš vlastní bezplatný API klíč z developer.mapy.com, můžeš si tu zapnout přímo podkladové dlaždice Mapy.com.</p>
+              <div class="save-trip-row" style="margin-top:8px;">
+                <input id="input-mapy-key" type="password" placeholder="Vlož Mapy.com API klíč..." />
+                <button id="btn-save-mapy-key" class="btn btn-secondary btn-sm">Použít</button>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Mapová část -->
+    <main class="map-stage">
+      <div id="map" class="map-canvas" aria-label="Interaktivní mapa trasy"></div>
+
+      <!-- Plovoucí tlačítko menu pro mobily -->
+      <button id="btn-open-sidebar" class="fab-menu mobile-only" title="Otevřít plánovač">☰ Plánovač</button>
+
+      <!-- Plovoucí horní lišta režimu kreslení zakázané zóny -->
+      <div id="zone-draw-banner" class="map-banner hidden">
+        <span>⛔ Klikni do mapy pro přidání zakázané oblasti (<strong id="banner-radius">2,0 km</strong>)</span>
+        <button id="btn-cancel-zone" class="btn btn-secondary btn-xs">Hotovo</button>
+      </div>
+
+      <!-- Přepínač mapového podkladu -->
+      <div class="map-layer-switcher" id="layer-switcher" aria-label="Výběr podkladové mapy">
+        <button class="layer-btn active" data-layer="osm" title="OpenStreetMap Standard">Silniční</button>
+        <button class="layer-btn" data-layer="topo" title="OpenTopoMap — vrstevnice a krajina">Výletní</button>
+        <button class="layer-btn" data-layer="sat" title="Satelitní snímky">Satelit</button>
+        <button class="layer-btn hidden" data-layer="mapy-basic" id="btn-layer-mapy" title="Mapy.com podklad">Mapy.com</button>
+      </div>
+
+      <!-- Plovoucí indikátor výpočtu -->
+      <div id="loading-pill" class="loading-pill hidden">
+        <span class="spinner"></span>
+        <span>Počítám trasu...</span>
+      </div>
+
+      <!-- Toast notifikace -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <!-- Modal pro rychlý QR kód (Mapy.com) + GPX export pro Sygic -->
+  <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="qr-modal-title">📱 Přenos trasy do mobilu</h2>
+        <button id="btn-close-modal" class="icon-btn" aria-label="Zavřít">✕</button>
+      </div>
+      <p class="hint-text">Naskenuj QR kód pro okamžité otevření v aplikaci <strong>Mapy.com</strong>, nebo si stáhni GPX data pro import do <strong>Sygic</strong>.</p>
+      <div class="modal-qr-single">
+        <h4>Mapy.com</h4>
+        <div id="modal-qr-mapy" class="qr-svg large"></div>
+        <a id="modal-link-mapy" href="#" target="_blank" rel="noopener" class="btn btn-mapy btn-sm">🗺️ Otevřít v Mapy.com</a>
+      </div>
+      <div class="modal-footer">
+        <button id="modal-btn-gpx" class="btn btn-sygic btn-sm">⬇ Stáhnout GPX data pro Sygic</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script defer src="brouter-profile.js"></script>
+  <script defer src="routing.js"></script>
+  <script defer src="export.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
