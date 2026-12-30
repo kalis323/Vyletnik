@@ -1,4 +1,4 @@
-# 🗺️ Výletník V2 — Plánovač výletů autem (Mapy.com, Waze & Sygic)
+# 🗺️ Výletník V2 — Plánovač výletů autem (Mapy.com, Google Maps & Sygic)
 
 Webový plánovač tras a výletů autem zaměřený na přesné řízení **povolených typů silnic** (inspirováno MapFactor Navigator), **dlouhé cesty do Alp** s přestávkami na kávu, **parkoviště v cíli**, **čerpací stanice po trase** a snadný přenos naplánované trasy do **Mapy.com** a **Sygic GPS Navigation**.
 
@@ -33,9 +33,9 @@ Aplikace běží kompletně v prohlížeči bez nutnosti registrace a bez placen
 - Volba intervalu (**150 / 200 / 250 km**), výpočet kilometru i odhadovaného času jízdy od startu, štítky *Drive-Thru / McCafé / 24/7*.
 - Tlačítko **`✨ Přidat doporučené přestávky`** vloží nejlepší zastávky na kávu jedním kliknutím v přesném pořadí do trasy.
 
-### 📲 Přenos do navigací (Mapy.com, Waze & Sygic)
+### 📲 Přenos do navigací (Mapy.com, Google Maps & Sygic)
 - **Mapy.com:** přímý odkaz (`mapy.com/fnc/v1/route`) + **QR kód** pro okamžité naskenování telefonem. Automatické vkládání tvarovacích průjezdních bodů zajistí, že Mapy.com dodrží naplánovanou trasu mimo zakázané silnice.
-- **Waze:** přímé spuštění navigace (`waze.com/ul`), **QR kód**, chytrý výběr jednotlivých etap/zastávek (přestávky, čerpačky, cíl) a odkaz na **Waze Live Map** se živými zácpami, uzavírkami a hlídkami zdarma bez API klíče.
+- **Google Maps:** přímý odkaz (`google.com/maps/dir`) až s **9 průjezdními body** pro přenos celé naplánované trasy + **QR kód** pro okamžité otevření v mobilu.
 - **Sygic GPS Navigation:** čistý **export dat GPX 1.1** (zastávky `<wpt>`, průjezdní trasa `<rte>`, přesná stopa s výškou `<trk>`) — stačí poslat `.gpx` do mobilu a otevřít v aplikaci Sygic.
 
 ### ⛰️ Další výletní výbava

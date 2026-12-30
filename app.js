@@ -173,7 +173,6 @@
     breakType: 'mcdonalds',
     trafficIncidents: [],
     trafficFlowEnabled: false,
-    wazeTargetIdx: -1, // -1 = cílový bod (poslední validní waypoint)
     exportMode: 'exact',
     shapingCount: 10,
     activeTab: 'plan',
@@ -1860,15 +1859,7 @@ switchBaseLayer('osm');
     }
   }
 
-  // ========== EXPORT PRO MAPY.COM, WAZE A SYGIC (GPX DATA) ==========
-  function getSelectedWazeTarget(validWps) {
-    if (!validWps || validWps.length < 2) return null;
-    if (state.wazeTargetIdx >= 1 && state.wazeTargetIdx < validWps.length) {
-      return { point: validWps[state.wazeTargetIdx], idx: state.wazeTargetIdx };
-    }
-    return { point: validWps[validWps.length - 1], idx: validWps.length - 1 };
-  }
-
+  // ========== EXPORT PRO MAPY.COM, GOOGLE MAPS A SYGIC (GPX DATA) ==========
   function getExportLinks() {
     const validWps = getValidWaypoints();
     const route = getActiveRoute();
@@ -1877,6 +1868,7 @@ switchBaseLayer('osm');
     const mapset = document.getElementById('mapy-mapset').value;
     const useTraffic = document.getElementById('mapy-traffic').checked;
     const navigate = document.getElementById('mapy-autonav').checked;
+    const gmapsNav = document.getElementById('gmaps-autonav').checked;
     const routeType =
       state.avoid.routeMode === 'shortest'
         ? 'car_short'
@@ -1892,45 +1884,16 @@ switchBaseLayer('osm');
       routeType
     });
 
-    const selected = getSelectedWazeTarget(validWps);
-    const wazeUrl = RouteExporter.buildWazeUrl(selected.point, true);
-    const wazeLiveUrl = RouteExporter.buildWazeLiveMapUrl(validWps[0], selected.point);
+    const gmapsUrl = RouteExporter.buildGoogleMapsUrl(validWps, route, {
+      mode: state.exportMode,
+      maxVia: Math.min(9, state.shapingCount),
+      navigate: gmapsNav
+    });
 
-    return { mapyUrl, wazeUrl, wazeLiveUrl, wazeTarget: selected };
-  }
-
-  function renderWazeStopsSelector(validWps, activeIdx) {
-    const box = document.getElementById('waze-stops-box');
-    const list = document.getElementById('waze-stops-list');
-    if (!box || !list) return;
-
-    // Zobrazíme výběr etap, pokud existuje alespoň 1 mezizastávka (celkem >= 3 body)
-    if (!validWps || validWps.length < 3) {
-      box.classList.add('hidden');
-      list.innerHTML = '';
-      return;
-    }
-
-    list.innerHTML = '';
-    for (let i = 1; i < validWps.length; i++) {
-      const wp = validWps[i];
-      const isEnd = i === validWps.length - 1;
-      const prefix = isEnd ? 'B (cíl)' : `Etapa ${i}`;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `waze-stop-chip ${i === activeIdx ? 'active' : ''}`;
-      btn.innerHTML = `<span>${escapeHtml(prefix)}: ${escapeHtml(wp.label || 'Bod')}</span><span>${i === activeIdx ? '✓' : '→'}</span>`;
-      btn.onclick = () => {
-        state.wazeTargetIdx = i;
-        updateExportPanel();
-      };
-      list.appendChild(btn);
-    }
-    box.classList.remove('hidden');
+    return { mapyUrl, gmapsUrl };
   }
 
   function updateExportPanel() {
-    const validWps = getValidWaypoints();
     const links = getExportLinks();
     const notice = document.getElementById('export-empty-notice');
     const content = document.getElementById('export-content');
@@ -1949,23 +1912,15 @@ switchBaseLayer('osm');
     document.getElementById('link-mapy').href = links.mapyUrl;
     RouteExporter.renderQrSvg(document.getElementById('qr-mapy'), links.mapyUrl);
 
-    // Waze
-    const wTarget = links.wazeTarget;
-    const isFinalDest = wTarget.idx === validWps.length - 1;
-    const targetName = wTarget.point.label || (isFinalDest ? 'cíl' : `zastávka ${wTarget.idx}`);
+    // Google Maps
+    document.getElementById('link-gmaps').href = links.gmapsUrl;
+    RouteExporter.renderQrSvg(document.getElementById('qr-gmaps'), links.gmapsUrl);
 
-    document.getElementById('link-waze').href = links.wazeUrl;
-    document.getElementById('link-waze-live').href = links.wazeLiveUrl;
-    document.getElementById('qr-waze-target').textContent = `Spustí Waze na: ${targetName}`;
-    RouteExporter.renderQrSvg(document.getElementById('qr-waze'), links.wazeUrl);
-    renderWazeStopsSelector(validWps, wTarget.idx);
-
-    // Aktualizujeme QR modal (Mapy.com + Waze)
+    // Aktualizujeme QR modal (Mapy.com + Google Maps)
     document.getElementById('modal-link-mapy').href = links.mapyUrl;
     RouteExporter.renderQrSvg(document.getElementById('modal-qr-mapy'), links.mapyUrl);
-    document.getElementById('modal-waze-title').textContent = isFinalDest ? 'Waze (cíl)' : `Waze (${targetName.slice(0, 22)})`;
-    document.getElementById('modal-link-waze').href = links.wazeUrl;
-    RouteExporter.renderQrSvg(document.getElementById('modal-qr-waze'), links.wazeUrl);
+    document.getElementById('modal-link-gmaps').href = links.gmapsUrl;
+    RouteExporter.renderQrSvg(document.getElementById('modal-qr-gmaps'), links.gmapsUrl);
 
     renderShapingPreview();
   }
@@ -2353,9 +2308,9 @@ switchBaseLayer('osm');
       const links = getExportLinks();
       if (links) window.open(links.mapyUrl, '_blank', 'noopener');
     });
-    document.getElementById('quick-waze-btn').addEventListener('click', () => {
+    document.getElementById('quick-gmaps-btn').addEventListener('click', () => {
       const links = getExportLinks();
-      if (links) window.open(links.wazeUrl, '_blank', 'noopener');
+      if (links) window.open(links.gmapsUrl, '_blank', 'noopener');
     });
     document.getElementById('quick-sygic-gpx-btn').addEventListener('click', handleDownloadGpx);
     document.getElementById('quick-qr-btn').addEventListener('click', () => {
@@ -2493,6 +2448,7 @@ switchBaseLayer('osm');
     document.getElementById('mapy-mapset').addEventListener('change', updateExportPanel);
     document.getElementById('mapy-traffic').addEventListener('change', updateExportPanel);
     document.getElementById('mapy-autonav').addEventListener('change', updateExportPanel);
+    document.getElementById('gmaps-autonav').addEventListener('change', updateExportPanel);
     document.getElementById('btn-download-gpx').addEventListener('click', handleDownloadGpx);
 
     document.getElementById('btn-copy-mapy').addEventListener('click', async () => {
@@ -2501,11 +2457,11 @@ switchBaseLayer('osm');
       await navigator.clipboard.writeText(links.mapyUrl);
       showToast('Odkaz pro Mapy.com zkopírován do schránky');
     });
-    document.getElementById('btn-copy-waze').addEventListener('click', async () => {
+    document.getElementById('btn-copy-gmaps').addEventListener('click', async () => {
       const links = getExportLinks();
       if (!links) return;
-      await navigator.clipboard.writeText(links.wazeUrl);
-      showToast('Odkaz pro Waze zkopírován do schránky');
+      await navigator.clipboard.writeText(links.gmapsUrl);
+      showToast('Odkaz pro Google Maps zkopírován do schránky');
     });
 
     // Uložené a ukázkové výlety

@@ -516,11 +516,11 @@ html, body {
 }
 .btn-sygic:hover { background: var(--sygic-hover); }
 
-.btn-waze {
-  background: #0ea5e9;
+.btn-gmaps {
+  background: #1a73e8;
   color: #fff;
 }
-.btn-waze:hover { background: #0284c7; }
+.btn-gmaps:hover { background: #1557b0; }
 
 .icon-btn {
   border: none;
@@ -1564,7 +1564,7 @@ html, body {
 
 .mapy-bg { background: var(--mapy); }
 .sygic-bg { background: var(--sygic); }
-.waze-bg { background: #0ea5e9; }
+.gmaps-bg { background: #1a73e8; }
 .gpx-bg { background: #334155; font-size: 11px; }
 
 .nav-card-header h3 {
@@ -1649,67 +1649,6 @@ html, body {
 .qr-caption span {
   font-size: 11.5px;
   color: var(--text-muted);
-}
-
-.waze-stops-box {
-  margin-bottom: 10px;
-  padding: 8px;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
-  border-radius: var(--radius-sm);
-}
-
-.waze-stops-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #0369a1;
-  margin-bottom: 6px;
-}
-
-.waze-stops-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.waze-stop-chip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  border: 1px solid #bae6fd;
-  background: #fff;
-  border-radius: 6px;
-  padding: 5px 8px;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--text);
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.12s;
-}
-
-.waze-stop-chip:hover {
-  border-color: #0ea5e9;
-  background: #e0f2fe;
-}
-
-.waze-stop-chip.active {
-  background: #0ea5e9;
-  border-color: #0284c7;
-  color: #fff;
-  font-weight: 600;
-}
-
-.waze-tip {
-  margin-top: 10px;
-  padding: 8px 10px;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
-  border-radius: var(--radius-sm);
-  font-size: 11.5px;
-  color: #075985;
-  line-height: 1.45;
 }
 
 .sygic-tip {

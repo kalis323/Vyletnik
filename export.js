@@ -115,27 +115,32 @@
   }
 
   /**
-   * Sestaví univerzální Waze deep-link pro přímé spuštění navigace na zadaný bod (pořadí lat,lon).
+   * Sestaví oficiální URL pro Google Maps Directions API v1 (celá trasa až s 9 průjezdními body).
+   * Google Maps používá pořadí lat,lon a oddělovač '|' v parametru waypoints.
    */
-  function buildWazeUrl(point, autoNavigate = true) {
-    if (!point || point.lat == null || point.lon == null) return '#';
-    const ll = `${Number(point.lat).toFixed(5)},${Number(point.lon).toFixed(5)}`;
-    return `https://www.waze.com/ul?ll=${encodeURIComponent(ll)}${autoNavigate ? '&navigate=yes' : ''}`;
-  }
+  function buildGoogleMapsUrl(waypoints, route, options = {}) {
+    if (!waypoints || waypoints.length < 2) return '#';
+    const start = waypoints[0];
+    const end = waypoints[waypoints.length - 1];
+    // Google Maps mobilní aplikace spolehlivě podporuje max. 9 průjezdních bodů (waypoints)
+    const maxVia = Math.min(9, Number(options.maxVia || 9));
+    const viaPoints = getExportViaPoints(waypoints, route, options.mode || 'exact', maxVia);
 
-  /**
-   * Sestaví odkaz na Waze Live Map se zobrazenou trasou a živými zácpami/hlídkami od startu k cíli.
-   */
-  function buildWazeLiveMapUrl(startPoint, targetPoint) {
-    if (!targetPoint || targetPoint.lat == null || targetPoint.lon == null) return '#';
-    const to = `ll.${Number(targetPoint.lat).toFixed(5)},${Number(targetPoint.lon).toFixed(5)}`;
+    const fmt = (p) => `${Number(p.lat).toFixed(5)},${Number(p.lon).toFixed(5)}`;
     const params = new URLSearchParams();
-    params.set('to', to);
-    if (startPoint && startPoint.lat != null && startPoint.lon != null) {
-      params.set('from', `ll.${Number(startPoint.lat).toFixed(5)},${Number(startPoint.lon).toFixed(5)}`);
+    params.set('api', '1');
+    params.set('origin', fmt(start));
+    params.set('destination', fmt(end));
+    params.set('travelmode', 'driving');
+
+    if (viaPoints.length > 0) {
+      params.set('waypoints', viaPoints.map(fmt).join('|'));
     }
-    params.set('navigate', 'yes');
-    return `https://www.waze.com/cs/live-map/directions?${params.toString()}`;
+    if (options.navigate) {
+      params.set('dir_action', 'navigate');
+    }
+
+    return `https://www.google.com/maps/dir/?${params.toString()}`;
   }
 
   function escapeXml(str) {
@@ -265,8 +270,7 @@
   global.RouteExporter = {
     getExportViaPoints,
     buildMapyUrl,
-    buildWazeUrl,
-    buildWazeLiveMapUrl,
+    buildGoogleMapsUrl,
     buildGpxXml,
     downloadGpx,
     renderQrSvg
