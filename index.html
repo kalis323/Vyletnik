@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Výletník — Plánovač výletů autem pro Sygic &amp; Mapy.com</title>
+  <title>Výletník — Plánovač výletů autem pro Mapy.com, Sygic &amp; Waze</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,8 +25,8 @@
             </svg>
           </div>
           <div>
-            <h1>Výletník</h1>
-            <p class="brand-subtitle">Plánovač výletů autem • Sygic &amp; Mapy.com</p>
+            <h1>Výletník <span class="ver-pill">V2</span></h1>
+            <p class="brand-subtitle">Plánovač výletů autem • Mapy, Sygic &amp; Waze</p>
           </div>
         </div>
         <button id="btn-toggle-sidebar" class="icon-btn mobile-only" title="Zavřít panel" aria-label="Zavřít panel">✕</button>
@@ -39,7 +39,7 @@
           Typy silnic
           <span id="avoid-count-badge" class="badge-count">2</span>
         </button>
-        <button class="tab-btn" data-tab="export" role="tab" aria-selected="false">Sygic &amp; Mapy</button>
+        <button class="tab-btn" data-tab="export" role="tab" aria-selected="false">Navigace</button>
         <button class="tab-btn" data-tab="saved" role="tab" aria-selected="false">Výlety</button>
       </nav>
 
@@ -125,9 +125,10 @@
 
             <!-- Rychlý export přímo z přehledu -->
             <div class="quick-export-row">
-              <button id="quick-mapy-btn" class="btn btn-mapy btn-sm">🗺️ Mapy.com</button>
-              <button id="quick-sygic-gpx-btn" class="btn btn-sygic btn-sm" title="Stáhnout GPX data pro import do Sygic">⬇ GPX (Sygic)</button>
-              <button id="quick-qr-btn" class="btn btn-ghost btn-sm" title="Zobrazit QR kód pro Mapy.com">📱 QR</button>
+              <button id="quick-mapy-btn" class="btn btn-mapy btn-sm">🗺️ Mapy</button>
+              <button id="quick-waze-btn" class="btn btn-waze btn-sm" title="Otevřít cíl v aplikaci Waze">🚗 Waze</button>
+              <button id="quick-sygic-gpx-btn" class="btn btn-sygic btn-sm" title="Stáhnout GPX data pro import do Sygic">⬇ GPX</button>
+              <button id="quick-qr-btn" class="btn btn-ghost btn-sm" title="Zobrazit QR kódy pro Mapy.com a Waze">📱 QR</button>
             </div>
 
             <!-- Parkoviště v cíli -->
@@ -366,7 +367,7 @@
         <!-- ZÁLOŽKA 3: SYGIC & MAPY.COM EXPORT -->
         <section id="tab-export" class="tab-content" role="tabpanel">
           <div id="export-empty-notice" class="alert-box info">
-            Nejprve naplánuj trasu (alespoň start a cíl), poté se odemknou odkazy, GPX a QR kódy pro <strong>Sygic</strong> a <strong>Mapy.com</strong>.
+            Nejprve naplánuj trasu (alespoň start a cíl), poté se odemknou odkazy, QR kódy a GPX pro <strong>Mapy.com</strong>, <strong>Waze</strong> a <strong>Sygic</strong>.
           </div>
 
           <div id="export-content" class="hidden">
@@ -413,10 +414,14 @@
                   <span>Mapa:</span>
                   <select id="mapy-mapset">
                     <option value="basic">Základní</option>
+                    <option value="traffic">Dopravní (živé kolony)</option>
                     <option value="outdoor">Turistická / Výletní</option>
-                    <option value="traffic">Dopravní</option>
                     <option value="aerial">Letecká</option>
                   </select>
+                </label>
+                <label class="inline-check" title="Mapy.com při otevření zohlední aktuální kolony a uzavírky">
+                  <input type="checkbox" id="mapy-traffic" checked />
+                  <span>🚦 Živá doprava</span>
                 </label>
                 <label class="inline-check">
                   <input type="checkbox" id="mapy-autonav" />
@@ -435,6 +440,41 @@
                   <strong>Naskenuj mobilem</strong>
                   <span>Otevře trasu přímo v aplikaci Mapy.com</span>
                 </div>
+              </div>
+            </div>
+
+            <!-- WAZE KARTA -->
+            <div class="nav-card waze-card">
+              <div class="nav-card-header">
+                <div class="nav-logo waze-bg">W</div>
+                <div>
+                  <h3>Waze</h3>
+                  <p>Živá navigace se zácpami, uzavírkami a hlídkami + spuštění po etapách</p>
+                </div>
+              </div>
+
+              <!-- Výběr zastávky/etapy pro Waze (zobrazí se při více zastávkách) -->
+              <div id="waze-stops-box" class="waze-stops-box hidden">
+                <div class="waze-stops-label">Vyber zastávku pro Waze:</div>
+                <div id="waze-stops-list" class="waze-stops-list"></div>
+              </div>
+
+              <div class="nav-actions">
+                <a id="link-waze" href="#" target="_blank" rel="noopener" class="btn btn-waze">🚗 Otevřít ve Waze</a>
+                <a id="link-waze-live" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" title="Zobrazit trasu a živé kolony/hlídky na Waze Live Map">🗺️ Live Map</a>
+                <button id="btn-copy-waze" class="btn btn-ghost btn-sm" title="Kopírovat Waze odkaz">📋</button>
+              </div>
+
+              <div class="qr-box">
+                <div id="qr-waze" class="qr-svg"></div>
+                <div class="qr-caption">
+                  <strong>Naskenuj mobilem</strong>
+                  <span id="qr-waze-target">Spustí navigaci ve Waze přímo do cíle</span>
+                </div>
+              </div>
+
+              <div class="waze-tip">
+                <strong>💡 Poznámka k Waze:</strong> Waze v odkazu přijímá vždy 1 cílový bod. Pokud máš na trase přestávky (McDonald's / čerpačky), vyber výše zastávku a spusť navigaci postupně po etapách — nebo mrkni na <em>Live Map</em> na aktuální kolony a hlídky po celé cestě.
               </div>
             </div>
 
@@ -529,7 +569,7 @@
         <button id="btn-cancel-zone" class="btn btn-secondary btn-xs">Hotovo</button>
       </div>
 
-      <!-- Přepínač mapového podkladu -->
+      <!-- Přepínač mapového podkladu + živá doprava -->
       <div class="map-layer-switcher" id="layer-switcher" aria-label="Výběr podkladové mapy">
         <button class="layer-btn active" data-layer="osm" title="OpenStreetMap Standard">Silniční</button>
         <button class="layer-btn" data-layer="topo" title="OpenTopoMap — vrstevnice a krajina">Výletní</button>
@@ -548,18 +588,25 @@
     </main>
   </div>
 
-  <!-- Modal pro rychlý QR kód (Mapy.com) + GPX export pro Sygic -->
+  <!-- Modal pro rychlé QR kódy (Mapy.com & Waze) + GPX export pro Sygic -->
   <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
-    <div class="modal-card modal-card-sm">
+    <div class="modal-card">
       <div class="modal-header">
         <h2 id="qr-modal-title">📱 Přenos trasy do mobilu</h2>
         <button id="btn-close-modal" class="icon-btn" aria-label="Zavřít">✕</button>
       </div>
-      <p class="hint-text">Naskenuj QR kód pro okamžité otevření v aplikaci <strong>Mapy.com</strong>, nebo si stáhni GPX data pro import do <strong>Sygic</strong>.</p>
-      <div class="modal-qr-single">
-        <h4>Mapy.com</h4>
-        <div id="modal-qr-mapy" class="qr-svg large"></div>
-        <a id="modal-link-mapy" href="#" target="_blank" rel="noopener" class="btn btn-mapy btn-sm">🗺️ Otevřít v Mapy.com</a>
+      <p class="hint-text">Naskenuj QR kód fotoaparátem telefonu pro <strong>Mapy.com</strong> nebo <strong>Waze</strong>, případně stáhni GPX data pro <strong>Sygic</strong>.</p>
+      <div class="modal-qr-grid">
+        <div class="modal-qr-col">
+          <h4>Mapy.com (celá trasa)</h4>
+          <div id="modal-qr-mapy" class="qr-svg large"></div>
+          <a id="modal-link-mapy" href="#" target="_blank" rel="noopener" class="btn btn-mapy btn-sm">🗺️ Otevřít v Mapy.com</a>
+        </div>
+        <div class="modal-qr-col">
+          <h4 id="modal-waze-title">Waze (cíl)</h4>
+          <div id="modal-qr-waze" class="qr-svg large"></div>
+          <a id="modal-link-waze" href="#" target="_blank" rel="noopener" class="btn btn-waze btn-sm">🚗 Otevřít ve Waze</a>
+        </div>
       </div>
       <div class="modal-footer">
         <button id="modal-btn-gpx" class="btn btn-sygic btn-sm">⬇ Stáhnout GPX data pro Sygic</button>

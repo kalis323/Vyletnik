@@ -114,6 +114,30 @@
     return `https://mapy.com/fnc/v1/route?${params.toString()}`;
   }
 
+  /**
+   * Sestaví univerzální Waze deep-link pro přímé spuštění navigace na zadaný bod (pořadí lat,lon).
+   */
+  function buildWazeUrl(point, autoNavigate = true) {
+    if (!point || point.lat == null || point.lon == null) return '#';
+    const ll = `${Number(point.lat).toFixed(5)},${Number(point.lon).toFixed(5)}`;
+    return `https://www.waze.com/ul?ll=${encodeURIComponent(ll)}${autoNavigate ? '&navigate=yes' : ''}`;
+  }
+
+  /**
+   * Sestaví odkaz na Waze Live Map se zobrazenou trasou a živými zácpami/hlídkami od startu k cíli.
+   */
+  function buildWazeLiveMapUrl(startPoint, targetPoint) {
+    if (!targetPoint || targetPoint.lat == null || targetPoint.lon == null) return '#';
+    const to = `ll.${Number(targetPoint.lat).toFixed(5)},${Number(targetPoint.lon).toFixed(5)}`;
+    const params = new URLSearchParams();
+    params.set('to', to);
+    if (startPoint && startPoint.lat != null && startPoint.lon != null) {
+      params.set('from', `ll.${Number(startPoint.lat).toFixed(5)},${Number(startPoint.lon).toFixed(5)}`);
+    }
+    params.set('navigate', 'yes');
+    return `https://www.waze.com/cs/live-map/directions?${params.toString()}`;
+  }
+
   function escapeXml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -241,6 +265,8 @@
   global.RouteExporter = {
     getExportViaPoints,
     buildMapyUrl,
+    buildWazeUrl,
+    buildWazeLiveMapUrl,
     buildGpxXml,
     downloadGpx,
     renderQrSvg

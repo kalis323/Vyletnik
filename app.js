@@ -4,7 +4,22 @@
 (function () {
   const STORAGE_TRIPS_KEY = 'vyletnik_saved_trips_v1';
   const STORAGE_MAPY_KEY = 'vyletnik_mapy_apikey_v1';
+  const STORAGE_TOMTOM_KEY = 'vyletnik_tomtom_apikey_v1';
   const STORAGE_ROADS_KEY = 'vyletnik_road_settings_v2';
+
+  function getTomTomApiKey() {
+    const local = (localStorage.getItem(STORAGE_TOMTOM_KEY) || '').trim();
+    if (local) return local;
+    const priv = window.VYLETNIK_PRIVATE_CONFIG && window.VYLETNIK_PRIVATE_CONFIG.tomtomApiKey;
+    return (priv || '').trim();
+  }
+
+  function getMapyApiKey() {
+    const local = (localStorage.getItem(STORAGE_MAPY_KEY) || '').trim();
+    if (local) return local;
+    const priv = window.VYLETNIK_PRIVATE_CONFIG && window.VYLETNIK_PRIVATE_CONFIG.mapyApiKey;
+    return (priv || '').trim();
+  }
 
   const ROAD_CLASS_META = [
     { key: 'motorway', name: 'Dálnice', desc: 'Dálnice a rychlostní tahy (D1, D5, …)' },
@@ -156,6 +171,9 @@
     breakTargets: [],
     breakRecommended: [],
     breakType: 'mcdonalds',
+    trafficIncidents: [],
+    trafficFlowEnabled: false,
+    wazeTargetIdx: -1, // -1 = cílový bod (poslední validní waypoint)
     exportMode: 'exact',
     shapingCount: 10,
     activeTab: 'plan',
@@ -175,6 +193,8 @@
   let parkingLayer;
   let fuelLayer;
   let breakLayer;
+  let trafficLayer;
+  let trafficFlowTileLayer = null;
   let shapingLayer;
   let hoverElevMarker = null;
   let toastTimer = null;
@@ -250,13 +270,12 @@
       })
     };
 
-    const savedMapyKey = localStorage.getItem(STORAGE_MAPY_KEY);
+    const savedMapyKey = getMapyApiKey();
     if (savedMapyKey) {
       enableMapyTileLayer(savedMapyKey);
       document.getElementById('input-mapy-key').value = savedMapyKey;
     }
-
-    switchBaseLayer('osm');
+switchBaseLayer('osm');
 
     routesLayer = L.layerGroup().addTo(map);
     zonesLayer = L.layerGroup().addTo(map);
@@ -265,6 +284,7 @@
     parkingLayer = L.layerGroup().addTo(map);
     fuelLayer = L.layerGroup().addTo(map);
     breakLayer = L.layerGroup().addTo(map);
+    trafficLayer = L.layerGroup().addTo(map);
     markersLayer = L.layerGroup().addTo(map);
 
     map.on('click', handleMapClick);
@@ -1538,6 +1558,251 @@
     listEl.classList.remove('hidden');
   }
 
+  // ========== ŽIVÁ DOPRAVA A UZAVÍRKY (TOMTOM TRAFFIC API) ==========
+  function updateTomTomKeyStatus() {
+    const statusEl = document.getElementById('tomtom-key-status');
+    const inputEl = document.getElementById('input-tomtom-key');
+    if (!statusEl) return;
+
+    const localKey = (localStorage.getItem(STORAGE_TOMTOM_KEY) || '').trim();
+    const privKey = ((window.VYLETNIK_PRIVATE_CONFIG && window.VYLETNIK_PRIVATE_CONFIG.tomtomApiKey) || '').trim();
+
+    if (localKey) {
+      inputEl.value = localKey;
+      statusEl.textContent = '✓ TomTom klíč je aktivní (uloženo v prohlížeči)';
+      statusEl.style.color = '#059669';
+    } else if (privKey) {
+      statusEl.textContent = '✓ TomTom klíč je aktivní (načteno z neveřejného config.local.js)';
+      statusEl.style.color = '#059669';
+    } else {
+      statusEl.textContent = 'ℹ️ TomTom klíč zatím není zadán — živá vrstva se odemkne po jeho vložení.';
+      statusEl.style.color = '#64748b';
+    }
+  }
+
+  function promptForTomTomKey() {
+    switchTab('saved');
+    const acc = document.getElementById('api-keys-accordion');
+    if (acc) acc.open = true;
+    const inp = document.getElementById('input-tomtom-key');
+    if (inp) inp.focus();
+    showToast('Vlož bezplatný TomTom API klíč (nebo ho zapiš do config.local.js)');
+  }
+
+  function setTrafficFlowEnabled(enabled) {
+    const btn = document.getElementById('btn-toggle-traffic');
+    if (enabled) {
+      const key = getTomTomApiKey();
+      if (!key) {
+        promptForTomTomKey();
+        return;
+      }
+      if (trafficFlowTileLayer) {
+        map.removeLayer(trafficFlowTileLayer);
+      }
+      trafficFlowTileLayer = L.tileLayer(
+        `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${encodeURIComponent(key)}&tileSize=256&thickness=5`,
+        {
+          maxZoom: 18,
+          opacity: 0.85,
+          zIndex: 450,
+          attribution: '&copy; TomTom Traffic'
+        }
+      ).addTo(map);
+      state.trafficFlowEnabled = true;
+      btn.classList.add('traffic-on');
+      showToast('Živá dopravní vrstva (kolony/zácpy) zapnuta');
+    } else {
+      if (trafficFlowTileLayer) {
+        map.removeLayer(trafficFlowTileLayer);
+        trafficFlowTileLayer = null;
+      }
+      state.trafficFlowEnabled = false;
+      btn.classList.remove('traffic-on');
+    }
+  }
+
+  function clearTrafficResults() {
+    state.trafficIncidents = [];
+    trafficLayer.clearLayers();
+    document.getElementById('traffic-list').classList.add('hidden');
+    document.getElementById('traffic-list').innerHTML = '';
+    document.getElementById('traffic-auto-row').classList.add('hidden');
+    document.getElementById('traffic-status').classList.add('hidden');
+    document.getElementById('btn-clear-traffic').classList.add('hidden');
+  }
+
+  async function handleCheckTrafficAlongRoute() {
+    const route = getActiveRoute();
+    if (!route) {
+      showToast('Nejprve naplánuj trasu.');
+      return;
+    }
+    const key = getTomTomApiKey();
+    if (!key) {
+      promptForTomTomKey();
+      return;
+    }
+
+    const statusEl = document.getElementById('traffic-status');
+    const listEl = document.getElementById('traffic-list');
+    statusEl.textContent = 'Kontroluji aktuální uzavírky, práce na silnici a zácpy podél trasy...';
+    statusEl.classList.remove('hidden');
+    listEl.classList.add('hidden');
+    document.getElementById('traffic-auto-row').classList.add('hidden');
+    trafficLayer.clearLayers();
+
+    try {
+      const incidents = await RoutingEngine.findTrafficIncidentsAlongRoute(route, key, 350);
+      state.trafficIncidents = incidents;
+      document.getElementById('btn-clear-traffic').classList.remove('hidden');
+
+      if (!incidents.length) {
+        statusEl.textContent = '✓ Podél celé trasy nejsou aktuálně hlášeny žádné uzavírky ani větší zácpy.';
+        return;
+      }
+
+      statusEl.classList.add('hidden');
+      renderTrafficResults();
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.classList.remove('hidden');
+    }
+  }
+
+  function avoidTrafficIncident(inc) {
+    addAvoidZone(inc.lat, inc.lon, inc.avoidRadiusKm || 0.8);
+    showToast(`Přidána objížďka kolem: ${inc.label} (${inc.roadNum || formatKm(inc.routeKm)})`);
+  }
+
+  function handleAvoidAllClosures() {
+    const closures = state.trafficIncidents.filter((i) => i.kind === 'closure' || i.severity >= 3);
+    const targets = closures.length ? closures : state.trafficIncidents;
+    if (!targets.length) return;
+
+    targets.forEach((inc) => {
+      state.avoidZones.push({
+        id: uid(),
+        lat: inc.lat,
+        lon: inc.lon,
+        radiusKm: inc.avoidRadiusKm || 0.8
+      });
+    });
+    renderAvoidZones();
+    updateAvoidBadge();
+    triggerRouteCalculation();
+    showToast(`Přidána objížďka kolem ${targets.length} uzavírek — přepočítávám trasu...`);
+  }
+
+  function renderTrafficResults() {
+    trafficLayer.clearLayers();
+    const listEl = document.getElementById('traffic-list');
+    const autoRow = document.getElementById('traffic-auto-row');
+    const avoidAllBtn = document.getElementById('btn-avoid-all-closures');
+    const countLabel = document.getElementById('traffic-count-label');
+
+    const incidents = state.trafficIncidents;
+    const closuresCount = incidents.filter((i) => i.kind === 'closure').length;
+    countLabel.textContent = `${incidents.length} událostí${closuresCount ? ` (${closuresCount} uzavírky)` : ''}`;
+    avoidAllBtn.textContent =
+      closuresCount > 0 ? `⛔ Objed ${closuresCount} uzavírky` : `⛔ Objed všechna omezení`;
+    autoRow.classList.remove('hidden');
+
+    listEl.innerHTML = '';
+    const markerById = new Map();
+
+    incidents.forEach((inc) => {
+      const isClosure = inc.kind === 'closure';
+      const markerCls = isClosure ? 'closure' : inc.kind === 'jam' ? 'jam' : '';
+      const size = isClosure ? 31 : 28;
+
+      if (inc.lineLatLngs && inc.lineLatLngs.length > 1) {
+        L.polyline(inc.lineLatLngs, {
+          color: isClosure ? '#dc2626' : inc.kind === 'jam' ? '#eab308' : '#ea580c',
+          weight: 7,
+          opacity: 0.9
+        }).addTo(trafficLayer);
+      }
+
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="traffic-marker ${markerCls}" title="${escapeHtml(inc.description)}">${inc.icon}</div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2]
+      });
+
+      const kmTxt = `na ${inc.routeKm.toFixed(1).replace('.', ',')} km`;
+      const marker = L.marker([inc.lat, inc.lon], { icon, zIndexOffset: isClosure ? 700 : 400 }).addTo(trafficLayer);
+      marker.bindTooltip(`${inc.icon} ${inc.label}${inc.roadNum ? ' (' + inc.roadNum + ')' : ''} • ${kmTxt}`, {
+        direction: 'top',
+        offset: [0, -14]
+      });
+      markerById.set(inc.id, marker);
+
+      const whereTxt = [inc.roadNum, inc.from && inc.to ? `${inc.from} → ${inc.to}` : inc.from || inc.to]
+        .filter(Boolean)
+        .join(' • ');
+
+      const pop = document.createElement('div');
+      pop.style.minWidth = '200px';
+      pop.innerHTML = `
+        <div style="font-weight:700;font-size:13px;margin-bottom:2px;">${inc.icon} ${escapeHtml(inc.label)}</div>
+        <div style="font-size:11.5px;color:#334155;margin-bottom:4px;">${escapeHtml(inc.description)}</div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:8px;">${kmTxt}${inc.delayMin > 0 ? ` • zdržení +${inc.delayMin} min` : ''}${whereTxt ? '<br>' + escapeHtml(whereTxt) : ''}</div>
+      `;
+      const popBtn = document.createElement('button');
+      popBtn.className = 'btn btn-danger btn-xs';
+      popBtn.textContent = '⛔ Objed tuto uzavírku';
+      popBtn.onclick = () => {
+        map.closePopup();
+        avoidTrafficIncident(inc);
+      };
+      pop.appendChild(popBtn);
+      marker.bindPopup(pop);
+
+      // Karta v bočním seznamu
+      const item = document.createElement('div');
+      item.className = `parking-item ${isClosure ? 'incident-closure' : ''}`;
+
+      const tags = [];
+      if (isClosure) tags.push('<span class="p-tag closure">Uzavírka</span>');
+      if (inc.roadNum) tags.push(`<span class="p-tag">${escapeHtml(inc.roadNum)}</span>`);
+      if (inc.delayMin > 0) tags.push(`<span class="p-tag paid">+${inc.delayMin} min</span>`);
+      if (inc.lengthM >= 100) tags.push(`<span class="p-tag">${formatMeters(inc.lengthM)}</span>`);
+
+      item.innerHTML = `
+        <div class="parking-item-top">
+          <span class="parking-name">${inc.icon} ${escapeHtml(inc.description)}</span>
+          <span class="fuel-km-pill">${kmTxt}</span>
+        </div>
+        ${whereTxt ? `<div class="fuel-detour-text">${escapeHtml(whereTxt)}</div>` : ''}
+        ${tags.length ? `<div class="parking-meta">${tags.join('')}</div>` : ''}
+      `;
+
+      const acts = document.createElement('div');
+      acts.className = 'parking-item-actions';
+      const bAvoid = document.createElement('button');
+      bAvoid.className = `btn ${isClosure ? 'btn-danger' : 'btn-danger-soft'} btn-xs`;
+      bAvoid.textContent = '⛔ Objed uzavírku';
+      bAvoid.onclick = (ev) => {
+        ev.stopPropagation();
+        avoidTrafficIncident(inc);
+      };
+      acts.appendChild(bAvoid);
+      item.appendChild(acts);
+
+      item.onclick = () => {
+        map.setView([inc.lat, inc.lon], 14);
+        const mk = markerById.get(inc.id);
+        if (mk) mk.openPopup();
+      };
+
+      listEl.appendChild(item);
+    });
+
+    listEl.classList.remove('hidden');
+  }
+
   // ========== VÝLETNÍ BODY ZÁJMU (POI) ==========
   async function handleFindPoi() {
     const route = getActiveRoute();
@@ -1595,15 +1860,29 @@
     }
   }
 
-  // ========== EXPORT PRO MAPY.COM A SYGIC (GPX DATA) ==========
+  // ========== EXPORT PRO MAPY.COM, WAZE A SYGIC (GPX DATA) ==========
+  function getSelectedWazeTarget(validWps) {
+    if (!validWps || validWps.length < 2) return null;
+    if (state.wazeTargetIdx >= 1 && state.wazeTargetIdx < validWps.length) {
+      return { point: validWps[state.wazeTargetIdx], idx: state.wazeTargetIdx };
+    }
+    return { point: validWps[validWps.length - 1], idx: validWps.length - 1 };
+  }
+
   function getExportLinks() {
     const validWps = getValidWaypoints();
     const route = getActiveRoute();
     if (validWps.length < 2 || !route) return null;
 
     const mapset = document.getElementById('mapy-mapset').value;
+    const useTraffic = document.getElementById('mapy-traffic').checked;
     const navigate = document.getElementById('mapy-autonav').checked;
-    const routeType = state.avoid.routeMode === 'shortest' ? 'car_short' : 'car_fast';
+    const routeType =
+      state.avoid.routeMode === 'shortest'
+        ? 'car_short'
+        : useTraffic
+        ? 'car_fast_traffic'
+        : 'car_fast';
 
     const mapyUrl = RouteExporter.buildMapyUrl(validWps, route, {
       mode: state.exportMode,
@@ -1613,10 +1892,45 @@
       routeType
     });
 
-    return { mapyUrl };
+    const selected = getSelectedWazeTarget(validWps);
+    const wazeUrl = RouteExporter.buildWazeUrl(selected.point, true);
+    const wazeLiveUrl = RouteExporter.buildWazeLiveMapUrl(validWps[0], selected.point);
+
+    return { mapyUrl, wazeUrl, wazeLiveUrl, wazeTarget: selected };
+  }
+
+  function renderWazeStopsSelector(validWps, activeIdx) {
+    const box = document.getElementById('waze-stops-box');
+    const list = document.getElementById('waze-stops-list');
+    if (!box || !list) return;
+
+    // Zobrazíme výběr etap, pokud existuje alespoň 1 mezizastávka (celkem >= 3 body)
+    if (!validWps || validWps.length < 3) {
+      box.classList.add('hidden');
+      list.innerHTML = '';
+      return;
+    }
+
+    list.innerHTML = '';
+    for (let i = 1; i < validWps.length; i++) {
+      const wp = validWps[i];
+      const isEnd = i === validWps.length - 1;
+      const prefix = isEnd ? 'B (cíl)' : `Etapa ${i}`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `waze-stop-chip ${i === activeIdx ? 'active' : ''}`;
+      btn.innerHTML = `<span>${escapeHtml(prefix)}: ${escapeHtml(wp.label || 'Bod')}</span><span>${i === activeIdx ? '✓' : '→'}</span>`;
+      btn.onclick = () => {
+        state.wazeTargetIdx = i;
+        updateExportPanel();
+      };
+      list.appendChild(btn);
+    }
+    box.classList.remove('hidden');
   }
 
   function updateExportPanel() {
+    const validWps = getValidWaypoints();
     const links = getExportLinks();
     const notice = document.getElementById('export-empty-notice');
     const content = document.getElementById('export-content');
@@ -1631,12 +1945,27 @@
     notice.classList.add('hidden');
     content.classList.remove('hidden');
 
+    // Mapy.com
     document.getElementById('link-mapy').href = links.mapyUrl;
     RouteExporter.renderQrSvg(document.getElementById('qr-mapy'), links.mapyUrl);
 
-    // Aktualizujeme QR modal (Mapy.com)
+    // Waze
+    const wTarget = links.wazeTarget;
+    const isFinalDest = wTarget.idx === validWps.length - 1;
+    const targetName = wTarget.point.label || (isFinalDest ? 'cíl' : `zastávka ${wTarget.idx}`);
+
+    document.getElementById('link-waze').href = links.wazeUrl;
+    document.getElementById('link-waze-live').href = links.wazeLiveUrl;
+    document.getElementById('qr-waze-target').textContent = `Spustí Waze na: ${targetName}`;
+    RouteExporter.renderQrSvg(document.getElementById('qr-waze'), links.wazeUrl);
+    renderWazeStopsSelector(validWps, wTarget.idx);
+
+    // Aktualizujeme QR modal (Mapy.com + Waze)
     document.getElementById('modal-link-mapy').href = links.mapyUrl;
     RouteExporter.renderQrSvg(document.getElementById('modal-qr-mapy'), links.mapyUrl);
+    document.getElementById('modal-waze-title').textContent = isFinalDest ? 'Waze (cíl)' : `Waze (${targetName.slice(0, 22)})`;
+    document.getElementById('modal-link-waze').href = links.wazeUrl;
+    RouteExporter.renderQrSvg(document.getElementById('modal-qr-waze'), links.wazeUrl);
 
     renderShapingPreview();
   }
@@ -2024,6 +2353,10 @@
       const links = getExportLinks();
       if (links) window.open(links.mapyUrl, '_blank', 'noopener');
     });
+    document.getElementById('quick-waze-btn').addEventListener('click', () => {
+      const links = getExportLinks();
+      if (links) window.open(links.wazeUrl, '_blank', 'noopener');
+    });
     document.getElementById('quick-sygic-gpx-btn').addEventListener('click', handleDownloadGpx);
     document.getElementById('quick-qr-btn').addEventListener('click', () => {
       updateExportPanel();
@@ -2158,6 +2491,7 @@
       updateExportPanel();
     });
     document.getElementById('mapy-mapset').addEventListener('change', updateExportPanel);
+    document.getElementById('mapy-traffic').addEventListener('change', updateExportPanel);
     document.getElementById('mapy-autonav').addEventListener('change', updateExportPanel);
     document.getElementById('btn-download-gpx').addEventListener('click', handleDownloadGpx);
 
@@ -2166,6 +2500,12 @@
       if (!links) return;
       await navigator.clipboard.writeText(links.mapyUrl);
       showToast('Odkaz pro Mapy.com zkopírován do schránky');
+    });
+    document.getElementById('btn-copy-waze').addEventListener('click', async () => {
+      const links = getExportLinks();
+      if (!links) return;
+      await navigator.clipboard.writeText(links.wazeUrl);
+      showToast('Odkaz pro Waze zkopírován do schránky');
     });
 
     // Uložené a ukázkové výlety

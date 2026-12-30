@@ -1360,6 +1360,166 @@
     };
   }
 
+  /**
+   * Stáhne živé dopravní incidenty (uzavírky, práce na silnici, nehody, kolony) podél celé trasy
+   * přes TomTom Traffic Incidents API v5 (automaticky dělí dlouhé 500km trasy na menší bboxy pod limit 10 000 km²).
+   */
+  async function findTrafficIncidentsAlongRoute(route, apiKey, maxDistM = 350) {
+    if (!apiKey) {
+      throw new Error('Chybí TomTom API klíč. Zadej ho v záložce Výlety → Živá doprava (TomTom) nebo v config.local.js.');
+    }
+    if (!route || !route.coords || route.coords.length < 2) return [];
+
+    const coords = route.coords;
+    const cumKm = [0];
+    for (let i = 1; i < coords.length; i++) {
+      cumKm.push(cumKm[i - 1] + haversineKm(coords[i - 1], coords[i]));
+    }
+    const totalKm = cumKm[cumKm.length - 1] || 1;
+
+    // Rozdělíme trasu na segmenty po max ~55 km, každý bbox s rezervou ~0.04° (~4 km) -> bezpečně pod 10 000 km²
+    const segCount = Math.max(1, Math.min(12, Math.ceil(totalKm / 55)));
+    const bboxes = [];
+    for (let s = 0; s < segCount; s++) {
+      const fromI = Math.floor((s * coords.length) / segCount);
+      const toI = Math.min(coords.length - 1, Math.floor(((s + 1) * coords.length) / segCount));
+      let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+      for (let i = fromI; i <= toI; i++) {
+        const [lat, lon] = coords[i];
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+        if (lon < minLon) minLon = lon;
+        if (lon > maxLon) maxLon = lon;
+      }
+      const pad = 0.035;
+      bboxes.push(
+        `${(minLon - pad).toFixed(5)},${(minLat - pad).toFixed(5)},${(maxLon + pad).toFixed(5)},${(maxLat + pad).toFixed(5)}`
+      );
+    }
+
+    const fields =
+      '{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description,code},from,to,length,delay,roadNumbers}}}';
+
+    const responses = await Promise.all(
+      bboxes.map(async (bbox) => {
+        const url =
+          `https://api.tomtom.com/traffic/services/5/incidentDetails` +
+          `?key=${encodeURIComponent(apiKey)}` +
+          `&bbox=${encodeURIComponent(bbox)}` +
+          `&fields=${encodeURIComponent(fields)}` +
+          `&language=cs-CZ&timeValidityFilter=present`;
+        const res = await fetch(url);
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('Neplatný TomTom API klíč (HTTP ' + res.status + '). Zkontroluj klíč v nastavení.');
+        }
+        if (!res.ok) return [];
+        const json = await res.json();
+        return Array.isArray(json.incidents) ? json.incidents : [];
+      })
+    );
+
+    const categoryMeta = {
+      8: { kind: 'closure', icon: '⛔', label: 'Uzavírka silnice', severity: 3 },
+      1: { kind: 'accident', icon: '💥', label: 'Nehoda', severity: 3 },
+      7: { kind: 'lane', icon: '🚧', label: 'Uzavřený pruh', severity: 2 },
+      9: { kind: 'roadworks', icon: '🚧', label: 'Práce na silnici', severity: 2 },
+      6: { kind: 'jam', icon: '🚗', label: 'Kolona / zácpa', severity: 2 },
+      11: { kind: 'closure', icon: '🌊', label: 'Záplava / omezení', severity: 3 },
+      3: { kind: 'danger', icon: '⚠️', label: 'Nebezpečí na silnici', severity: 2 },
+      5: { kind: 'danger', icon: '❄️', label: 'Náledí', severity: 2 },
+      14: { kind: 'danger', icon: '🔧', label: 'Porouchané vozidlo', severity: 1 }
+    };
+
+    const stride = coords.length > 1500 ? Math.floor(coords.length / 800) : 1;
+    const seenIds = new Set();
+    const incidents = [];
+
+    for (const batch of responses) {
+      for (const feat of batch) {
+        const props = feat.properties || {};
+        const geom = feat.geometry || {};
+        const id = props.id || JSON.stringify(geom.coordinates?.[0] || Math.random());
+        if (seenIds.has(id)) continue;
+
+        // Získáme středový bod incidentu + případnou polylinu
+        let midLat = null;
+        let midLon = null;
+        let lineLatLngs = null;
+        if (geom.type === 'Point' && Array.isArray(geom.coordinates)) {
+          midLon = geom.coordinates[0];
+          midLat = geom.coordinates[1];
+        } else if (geom.type === 'LineString' && Array.isArray(geom.coordinates) && geom.coordinates.length) {
+          lineLatLngs = geom.coordinates.map((c) => [c[1], c[0]]);
+          const mid = geom.coordinates[Math.floor(geom.coordinates.length / 2)];
+          midLon = mid[0];
+          midLat = mid[1];
+        }
+        if (midLat == null || midLon == null) continue;
+
+        // Najdeme nejbližší bod na naší trase
+        let bestIdx = 0;
+        let bestDistKm = Infinity;
+        for (let i = 0; i < coords.length; i += stride) {
+          const d = haversineKm([midLat, midLon], coords[i]);
+          if (d < bestDistKm) {
+            bestDistKm = d;
+            bestIdx = i;
+          }
+        }
+        const fromI = Math.max(0, bestIdx - stride);
+        const toI = Math.min(coords.length - 1, bestIdx + stride);
+        for (let i = fromI; i <= toI; i++) {
+          const d = haversineKm([midLat, midLon], coords[i]);
+          if (d < bestDistKm) {
+            bestDistKm = d;
+            bestIdx = i;
+          }
+        }
+
+        const distM = Math.round(bestDistKm * 1000);
+        if (distM > maxDistM) continue;
+
+        seenIds.add(id);
+        const cat = categoryMeta[props.iconCategory] || {
+          kind: 'other',
+          icon: '⚠️',
+          label: 'Dopravní omezení',
+          severity: 1
+        };
+
+        const eventDesc = (props.events || []).map((e) => e.description).filter(Boolean).join('; ');
+        const roadNum = (props.roadNumbers || []).join(', ');
+        const delayMin = props.delay ? Math.round(props.delay / 60) : 0;
+        const lengthM = Math.round(props.length || 0);
+        // Doporučený poloměr zakázané zóny pro objetí uzavírky
+        const avoidRadiusKm = Math.max(0.5, Math.min(2.5, Number(((lengthM / 2000) + 0.4).toFixed(1))));
+
+        incidents.push({
+          id,
+          kind: cat.kind,
+          icon: cat.icon,
+          label: cat.label,
+          severity: cat.severity,
+          description: eventDesc || cat.label,
+          from: props.from || '',
+          to: props.to || '',
+          roadNum,
+          delayMin,
+          lengthM,
+          avoidRadiusKm,
+          lat: midLat,
+          lon: midLon,
+          lineLatLngs,
+          routeKm: cumKm[bestIdx],
+          distM
+        });
+      }
+    }
+
+    incidents.sort((a, b) => a.routeKm - b.routeKm);
+    return incidents;
+  }
+
   global.RoutingEngine = {
     calculateRoute,
     fetchElevationProfile,
@@ -1369,6 +1529,7 @@
     findParkingNear,
     findFuelAlongRoute,
     findBreakStopsAlongRoute,
+    findTrafficIncidentsAlongRoute,
     circleToPolygon
   };
 })(window);
