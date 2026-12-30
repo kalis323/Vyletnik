@@ -143,6 +143,29 @@
     return `https://www.google.com/maps/dir/?${params.toString()}`;
   }
 
+  /**
+   * Sestaví oficiální URL pro Apple Mapy (/directions) s podporou více průjezdních bodů (waypoint=...).
+   * Apple Mapy podporují celkem až 15 bodů na trase (start + až 13 mezibodů + cíl), pořadí lat,lon.
+   */
+  function buildAppleMapsUrl(waypoints, route, options = {}) {
+    if (!waypoints || waypoints.length < 2) return '#';
+    const start = waypoints[0];
+    const end = waypoints[waypoints.length - 1];
+    const maxVia = Math.min(13, Number(options.maxVia || 10));
+    const viaPoints = getExportViaPoints(waypoints, route, options.mode || 'exact', maxVia);
+
+    const fmt = (p) => `${Number(p.lat).toFixed(5)},${Number(p.lon).toFixed(5)}`;
+    const params = new URLSearchParams();
+    params.set('source', fmt(start));
+    params.set('destination', fmt(end));
+    for (const vp of viaPoints) {
+      params.append('waypoint', fmt(vp));
+    }
+    params.set('mode', 'driving');
+
+    return `https://maps.apple.com/directions?${params.toString()}`;
+  }
+
   function escapeXml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -166,7 +189,7 @@
 
     const lines = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      '<gpx version="1.1" creator="Vyletnik Planovac (Sygic GPX &amp; Mapy.com)" xmlns="http://www.topografix.com/GPX/1/1">',
+      '<gpx version="1.1" creator="Vyletnik V3 (Sygic GPX &amp; Mapy.com)" xmlns="http://www.topografix.com/GPX/1/1">',
       '  <metadata>',
       `    <name>${escapeXml(tripName)}</name>`,
       '    <desc>Výletní trasa autem naplánovaná v aplikaci Výletník</desc>',
@@ -271,6 +294,7 @@
     getExportViaPoints,
     buildMapyUrl,
     buildGoogleMapsUrl,
+    buildAppleMapsUrl,
     buildGpxXml,
     downloadGpx,
     renderQrSvg

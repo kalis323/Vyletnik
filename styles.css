@@ -522,6 +522,12 @@ html, body {
 }
 .btn-gmaps:hover { background: #1557b0; }
 
+.btn-apple {
+  background: #111827;
+  color: #fff;
+}
+.btn-apple:hover { background: #374151; }
+
 .icon-btn {
   border: none;
   background: rgba(255,255,255,0.12);
@@ -1565,6 +1571,7 @@ html, body {
 .mapy-bg { background: var(--mapy); }
 .sygic-bg { background: var(--sygic); }
 .gmaps-bg { background: #1a73e8; }
+.apple-bg { background: #111827; font-size: 17px; }
 .gpx-bg { background: #334155; font-size: 11px; }
 
 .nav-card-header h3 {

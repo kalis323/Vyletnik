@@ -1,4 +1,4 @@
-# 🗺️ Výletník V2 — Plánovač výletů autem (Mapy.com, Google Maps & Sygic)
+# 🗺️ Výletník V3 — Plánovač výletů autem (Mapy.com, Google Maps, Apple Mapy & Sygic)
 
 Webový plánovač tras a výletů autem zaměřený na přesné řízení **povolených typů silnic** (inspirováno MapFactor Navigator), **dlouhé cesty do Alp** s přestávkami na kávu, **parkoviště v cíli**, **čerpací stanice po trase** a snadný přenos naplánované trasy do **Mapy.com** a **Sygic GPS Navigation**.
 
@@ -6,7 +6,7 @@ Aplikace běží kompletně v prohlížeči bez nutnosti registrace a bez placen
 
 ---
 
-## ✨ Hlavní funkce (V2)
+## ✨ Hlavní funkce (V3)
 
 ### 🚗 Výpočet trasy & Povolené typy silnic
 - **4 režimy výpočtu trasy:**
@@ -33,9 +33,10 @@ Aplikace běží kompletně v prohlížeči bez nutnosti registrace a bez placen
 - Volba intervalu (**150 / 200 / 250 km**), výpočet kilometru i odhadovaného času jízdy od startu, štítky *Drive-Thru / McCafé / 24/7*.
 - Tlačítko **`✨ Přidat doporučené přestávky`** vloží nejlepší zastávky na kávu jedním kliknutím v přesném pořadí do trasy.
 
-### 📲 Přenos do navigací (Mapy.com, Google Maps & Sygic)
+### 📲 Přenos do navigací (Mapy.com, Google Maps, Apple Mapy & Sygic)
 - **Mapy.com:** přímý odkaz (`mapy.com/fnc/v1/route`) + **QR kód** pro okamžité naskenování telefonem. Automatické vkládání tvarovacích průjezdních bodů zajistí, že Mapy.com dodrží naplánovanou trasu mimo zakázané silnice.
-- **Google Maps:** přímý odkaz (`google.com/maps/dir`) až s **9 průjezdními body** pro přenos celé naplánované trasy + **QR kód** pro okamžité otevření v mobilu.
+- **Google Maps:** přímý odkaz (`google.com/maps/dir`) až s **9 průjezdními body** + **QR kód** pro otevření celé trasy v mobilu.
+- **Apple Mapy:** přímý odkaz (`maps.apple.com/directions`) až s **13 průjezdními body** + **QR kód** pro iPhone, Mac a CarPlay.
 - **Sygic GPS Navigation:** čistý **export dat GPX 1.1** (zastávky `<wpt>`, průjezdní trasa `<rte>`, přesná stopa s výškou `<trk>`) — stačí poslat `.gpx` do mobilu a otevřít v aplikaci Sygic.
 
 ### ⛰️ Další výletní výbava
@@ -45,7 +46,7 @@ Aplikace běží kompletně v prohlížeči bez nutnosti registrace a bez placen
 
 ## 🧪 Informace pro betatestery
 
-Díky za vyzkoušení **Výletníku V2**! Budu moc rád za zpětnou vazbu hlavně k těmto bodům:
+Díky za vyzkoušení **Výletníku V3**! Budu moc rád za zpětnou vazbu hlavně k těmto bodům:
 1. **Povolené typy silnic:** odpovídá vypočítaná trasa tomu, co jsi zakázal/povolil?
 2. **Dlouhé trasy (např. Alpy 400–600 km):** jak fungují přestávky v McDonald's / na odpočívadlech?
 3. **Parkoviště v cíli & čerpací stanice po trase:** jsou výsledky praktické a přehledné?

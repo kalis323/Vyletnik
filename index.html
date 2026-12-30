@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Výletník — Plánovač výletů autem pro Mapy.com, Google Maps &amp; Sygic</title>
+  <title>Výletník V3 — Plánovač výletů autem pro Mapy.com, Google Maps, Apple Mapy &amp; Sygic</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,7 +25,7 @@
             </svg>
           </div>
           <div>
-            <h1>Výletník <span class="ver-pill">V2</span></h1>
+            <h1>Výletník <span class="ver-pill">V3</span></h1>
             <p class="brand-subtitle">Plánovač výletů autem • Mapy, Google &amp; Sygic</p>
           </div>
         </div>
@@ -367,7 +367,7 @@
         <!-- ZÁLOŽKA 3: SYGIC & MAPY.COM EXPORT -->
         <section id="tab-export" class="tab-content" role="tabpanel">
           <div id="export-empty-notice" class="alert-box info">
-            Nejprve naplánuj trasu (alespoň start a cíl), poté se odemknou odkazy, QR kódy a GPX pro <strong>Mapy.com</strong>, <strong>Google Maps</strong> a <strong>Sygic</strong>.
+            Nejprve naplánuj trasu (alespoň start a cíl), poté se odemknou odkazy, QR kódy a GPX pro <strong>Mapy.com</strong>, <strong>Google Maps</strong>, <strong>Apple Mapy</strong> a <strong>Sygic</strong>.
           </div>
 
           <div id="export-content" class="hidden">
@@ -395,7 +395,7 @@
                   <span>Počet bodů pro přenos tvaru trasy: <strong id="shaping-count-label">10</strong></span>
                   <input id="input-shaping-count" type="range" min="3" max="15" step="1" value="10" />
                 </label>
-                <span class="hint-text">Mapy.com podporuje až 15 bodů, Google Maps až 9 bodů v odkazu.</span>
+                <span class="hint-text">Mapy.com podporuje až 15 bodů, Apple Mapy až 13 bodů, Google Maps až 9 bodů.</span>
               </div>
             </div>
 
@@ -470,6 +470,30 @@
                 <div class="qr-caption">
                   <strong>Naskenuj mobilem</strong>
                   <span>Otevře celou trasu přímo v aplikaci Google Maps</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- APPLE MAPY KARTA -->
+            <div class="nav-card apple-card">
+              <div class="nav-card-header">
+                <div class="nav-logo apple-bg"></div>
+                <div>
+                  <h3>Apple Mapy</h3>
+                  <p>Celá trasa (až 13 průjezdních bodů) pro iPhone, iPad, Mac i CarPlay</p>
+                </div>
+              </div>
+
+              <div class="nav-actions">
+                <a id="link-apple" href="#" target="_blank" rel="noopener" class="btn btn-apple"> Otevřít v Apple Mapách</a>
+                <button id="btn-copy-apple" class="btn btn-secondary btn-sm">Kopírovat odkaz</button>
+              </div>
+
+              <div class="qr-box">
+                <div id="qr-apple" class="qr-svg"></div>
+                <div class="qr-caption">
+                  <strong>Naskenuj iPhonem</strong>
+                  <span>Otevře celou naplánovanou trasu přímo v aplikaci Apple Mapy</span>
                 </div>
               </div>
             </div>

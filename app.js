@@ -1890,7 +1890,12 @@ switchBaseLayer('osm');
       navigate: gmapsNav
     });
 
-    return { mapyUrl, gmapsUrl };
+    const appleUrl = RouteExporter.buildAppleMapsUrl(validWps, route, {
+      mode: state.exportMode,
+      maxVia: Math.min(13, state.shapingCount)
+    });
+
+    return { mapyUrl, gmapsUrl, appleUrl };
   }
 
   function updateExportPanel() {
@@ -1915,6 +1920,10 @@ switchBaseLayer('osm');
     // Google Maps
     document.getElementById('link-gmaps').href = links.gmapsUrl;
     RouteExporter.renderQrSvg(document.getElementById('qr-gmaps'), links.gmapsUrl);
+
+    // Apple Mapy
+    document.getElementById('link-apple').href = links.appleUrl;
+    RouteExporter.renderQrSvg(document.getElementById('qr-apple'), links.appleUrl);
 
     // Aktualizujeme QR modal (Mapy.com + Google Maps)
     document.getElementById('modal-link-mapy').href = links.mapyUrl;
@@ -2462,6 +2471,12 @@ switchBaseLayer('osm');
       if (!links) return;
       await navigator.clipboard.writeText(links.gmapsUrl);
       showToast('Odkaz pro Google Maps zkopírován do schránky');
+    });
+    document.getElementById('btn-copy-apple').addEventListener('click', async () => {
+      const links = getExportLinks();
+      if (!links) return;
+      await navigator.clipboard.writeText(links.appleUrl);
+      showToast('Odkaz pro Apple Mapy zkopírován do schránky');
     });
 
     // Uložené a ukázkové výlety
