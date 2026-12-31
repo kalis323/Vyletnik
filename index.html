@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="origin-when-cross-origin" />
   <title>Výletník V3 — Plánovač výletů autem pro Mapy.com, Google Maps, Apple Mapy &amp; Sygic</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -591,7 +592,8 @@
 
       <!-- Přepínač mapového podkladu + živá doprava -->
       <div class="map-layer-switcher" id="layer-switcher" aria-label="Výběr podkladové mapy">
-        <button class="layer-btn active" data-layer="osm" title="OpenStreetMap Standard">Silniční</button>
+        <button class="layer-btn active" data-layer="osm" title="Silniční mapa (OpenStreetMap DE)">Silniční</button>
+        <button class="layer-btn" data-layer="voyager" title="Čistá přehledná silniční mapa (CARTO Voyager)">Přehledná</button>
         <button class="layer-btn" data-layer="topo" title="OpenTopoMap — vrstevnice a krajina">Výletní</button>
         <button class="layer-btn" data-layer="sat" title="Satelitní snímky">Satelit</button>
         <button class="layer-btn hidden" data-layer="mapy-basic" id="btn-layer-mapy" title="Mapy.com podklad">Mapy.com</button>

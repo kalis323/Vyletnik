@@ -255,9 +255,14 @@
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     tileLayers = {
-      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      osm: L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap přispěvatelé'
+      }),
+      voyager: L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        subdomains: 'abcd',
+        maxZoom: 20,
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
       }),
       topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
         maxZoom: 17,
@@ -268,6 +273,16 @@
         attribution: 'Tiles &copy; Esri'
       })
     };
+
+    // Automatická záloha: pokud by hlavní silniční server dočasně nevracel dlaždice, přepne na CARTO Voyager
+    let osmTileErrors = 0;
+    tileLayers.osm.on('tileerror', () => {
+      osmTileErrors++;
+      if (osmTileErrors >= 3 && activeBaseLayer === tileLayers.osm) {
+        switchBaseLayer('voyager');
+        showToast('Přepnuto na záložní mapu (Přehledná / CARTO)');
+      }
+    });
 
     const savedMapyKey = getMapyApiKey();
     if (savedMapyKey) {
