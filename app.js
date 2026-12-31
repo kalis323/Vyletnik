@@ -259,18 +259,9 @@
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap přispěvatelé'
       }),
-      voyager: L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        subdomains: 'abcd',
-        maxZoom: 20,
-        attribution: '&copy; OpenStreetMap &copy; CARTO'
-      }),
-      topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-        maxZoom: 17,
-        attribution: '&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap'
-      }),
-      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 18,
-        attribution: 'Tiles &copy; Esri'
+      voyager: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri — World Street Map'
       })
     };
 
@@ -280,7 +271,7 @@
       osmTileErrors++;
       if (osmTileErrors >= 3 && activeBaseLayer === tileLayers.osm) {
         switchBaseLayer('voyager');
-        showToast('Přepnuto na záložní mapu (Přehledná / CARTO)');
+        showToast('Přepnuto na záložní mapu (Přehledná / Esri)');
       }
     });
 
@@ -2284,7 +2275,7 @@ switchBaseLayer('osm');
       renderWaypointsList();
       renderMarkers();
       triggerRouteCalculation();
-      showToast('Přidán návrat do startu (okružní výlet)');
+      showToast('Přidána cesta zpět do startu');
     });
 
     document.getElementById('btn-reverse').addEventListener('click', () => {

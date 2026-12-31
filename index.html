@@ -79,7 +79,7 @@
             <div class="section-header-row">
               <div class="section-label">Body trasy</div>
               <div class="mini-actions">
-                <button id="btn-roundtrip" class="text-btn" title="Přidat návrat zpět do startu">↻ Okruh</button>
+                <button id="btn-roundtrip" class="text-btn" title="Přidat cestu zpět do startu">↩ Zpět</button>
                 <button id="btn-reverse" class="text-btn" title="Otočit směr trasy">⇅ Otočit</button>
                 <button id="btn-clear" class="text-btn danger" title="Smazat všechny body">Smazat</button>
               </div>
@@ -523,6 +523,10 @@
                 <strong>📲 Jak otevřít v Sygic:</strong> Stažený soubor <code>.gpx</code> přenes do telefonu (USB, e-mail, WhatsApp, Disk) a klepni na něj → zvol <em>Otevřít v aplikaci Sygic</em>. Soubor funguje i pro import trasy do Mapy.com.
               </div>
             </div>
+
+            <div class="alert-box info" style="margin-top:0;">
+              <strong>ℹ️ Proč tu není Waze?</strong> Aplikace Waze bohužel nepodporuje import naplánované trasy (ani GPX soubor, ani více průjezdních bodů v odkazu) — vždy přijme jen jeden cílový bod a trasu si přepočítá po svém bez respektování tvých povolených typů silnic.
+            </div>
           </div>
         </section>
 
@@ -593,9 +597,7 @@
       <!-- Přepínač mapového podkladu + živá doprava -->
       <div class="map-layer-switcher" id="layer-switcher" aria-label="Výběr podkladové mapy">
         <button class="layer-btn active" data-layer="osm" title="Silniční mapa (OpenStreetMap DE)">Silniční</button>
-        <button class="layer-btn" data-layer="voyager" title="Čistá přehledná silniční mapa (CARTO Voyager)">Přehledná</button>
-        <button class="layer-btn" data-layer="topo" title="OpenTopoMap — vrstevnice a krajina">Výletní</button>
-        <button class="layer-btn" data-layer="sat" title="Satelitní snímky">Satelit</button>
+        <button class="layer-btn" data-layer="voyager" title="Čistá přehledná silniční mapa (Esri World Street Map)">Přehledná</button>
         <button class="layer-btn hidden" data-layer="mapy-basic" id="btn-layer-mapy" title="Mapy.com podklad">Mapy.com</button>
       </div>
 

@@ -38,9 +38,10 @@ Aplikace běží kompletně v prohlížeči bez nutnosti registrace a bez placen
 - **Google Maps:** přímý odkaz (`google.com/maps/dir`) až s **9 průjezdními body** + **QR kód** pro otevření celé trasy v mobilu.
 - **Apple Mapy:** přímý odkaz (`maps.apple.com/directions`) až s **13 průjezdními body** + **QR kód** pro iPhone, Mac a CarPlay.
 - **Sygic GPS Navigation:** čistý **export dat GPX 1.1** (zastávky `<wpt>`, průjezdní trasa `<rte>`, přesná stopa s výškou `<trk>`) — stačí poslat `.gpx` do mobilu a otevřít v aplikaci Sygic.
+- *ℹ️ Proč tu není Waze?* Aplikace Waze nepodporuje import naplánované trasy (ani GPX, ani více průjezdních bodů v odkazu) — vždy přijme jen jeden cílový bod a trasu si přepočítá po svém.
 
 ### ⛰️ Další výletní výbava
-- Interaktivní **výškový profil** s propojením na mapu, **kalkulačka ceny paliva**, **tipy na výlet po trase** (hrady, zámky, rozhledny, vyhlídky), **okružní výlet**, přetahování bodů na mapě, ukládání vlastních výletů a volitelný vlastní API klíč pro podkladové mapy Mapy.com.
+- Interaktivní **výškový profil** s propojením na mapu, **kalkulačka ceny paliva**, **tipy na výlet po trase** (hrady, zámky, rozhledny, vyhlídky), jednoklikové přidání **cesty zpět**, přetahování bodů na mapě, ukládání vlastních výletů a volitelný vlastní API klíč pro podkladové mapy Mapy.com.
 
 ---
 
